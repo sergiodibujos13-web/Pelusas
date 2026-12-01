@@ -1,0 +1,119 @@
+name: Pelusas APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Crear proyecto Android
+        run: |
+          mkdir -p app/src/main/java/com/pelusas/juego app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
+          cat > settings.gradle.kts << 'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "Pelusas"
+          include(":app")
+          EOF
+          cat > build.gradle.kts << 'EOF'
+          plugins { id("com.android.application") version "8.5.2" apply false }
+          EOF
+          cat > app/build.gradle.kts << 'EOF'
+          plugins { id("com.android.application") }
+          android {
+              namespace = "com.pelusas.juego"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.pelusas.juego"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:label="Pelusas" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/pelusas/juego/MainActivity.java << 'EOF'
+          package com.pelusas.juego;
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          public class MainActivity extends Activity {
+              WebView w;
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  int bg = Color.parseColor("#25222D");
+                  getWindow().setStatusBarColor(bg);
+                  getWindow().setNavigationBarColor(bg);
+                  w = new WebView(this);
+                  w.setBackgroundColor(bg);
+                  setContentView(w);
+                  WebSettings s = w.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  w.setWebViewClient(new WebViewClient());
+                  if (b == null) w.loadUrl("https://sergiodibujos13-web.github.io/Pelusas/");
+                  else w.restoreState(b);
+              }
+              @Override protected void onSaveInstanceState(Bundle b) {
+                  super.onSaveInstanceState(b);
+                  w.saveState(b);
+              }
+              @Override public void onBackPressed() {
+                  if (w.canGoBack()) w.goBack(); else super.onBackPressed();
+              }
+          }
+          EOF
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml << 'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_bg"/>
+              <foreground android:drawable="@drawable/ic_fg"/>
+          </adaptive-icon>
+          EOF
+          cat > app/src/main/res/drawable/ic_bg.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#25222D" android:pathData="M0,0h108v108h-108z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_fg.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#2E8FDCC8" android:pathData="M54,54m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0"/>
+              <path android:fillColor="#668FDCC8" android:pathData="M54,54m-24,0a24,24 0 1,0 48,0a24,24 0 1,0 -48,0"/>
+              <path android:fillColor="#8FDCC8" android:pathData="M54,54m-18,0a18,18 0 1,0 36,0a18,18 0 1,0 -36,0"/>
+              <path android:fillColor="#25222D" android:pathData="M47,51m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0M61,51m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"/>
+          </vector>
+          EOF
+      - name: Compilar
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pelusas-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
