@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pelusas</title>
+<style>
+:root{color-scheme:dark;--bg:#25222d;--pn:#302c3a;--ln:#453f53;--tx:#f1edf5;--mu:#a39bb2;--ac:#8fdcc8;--bad:#ff8a8a}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.4 ui-rounded,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 130px)}
+main{max-width:520px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:2.4rem;font-weight:800;letter-spacing:-.5px}
+h2{font-size:1.2rem}
+.mu{color:var(--mu);font-size:.9rem}
+.box{background:var(--pn);border-radius:18px;padding:14px;display:grid;gap:10px}
+input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px;width:100%}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;background:var(--ac);color:#10241f}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--ln)}
+button:disabled{opacity:.4}
+.code{font-size:3.2rem;font-weight:800;letter-spacing:.3em;text-align:center;color:var(--ac)}
+.p{padding:12px 0;border-bottom:1px solid var(--ln);display:grid;gap:10px}
+.p.t{border-left:4px solid var(--ac);padding-left:12px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ch{display:flex;flex-wrap:wrap;gap:10px;min-height:44px;padding:4px}
+.c{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:hsl(var(--h) 35% 40%);box-shadow:0 0 0 3px hsl(var(--h) 40% 55%/.45),0 0 0 6px hsl(var(--h) 40% 55%/.18)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:var(--pn);border-top:1px solid var(--ln)}
+.bar>div{max-width:520px;margin:0 auto;display:grid;gap:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad)}.dot.on{background:var(--ac)}
+#t{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);background:var(--bad);color:#2a0d0d;font-weight:700;padding:8px 14px;border-radius:10px;z-index:9}#t:empty{display:none}
+</style>
+</head>
+<body>
+<main id="a"></main><div id="t"></div>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getDatabase,ref,onValue,set,get,update,remove}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const cfg={
+  apiKey:"AIzaSyBK1EEhS0BT7bDB1A5lvom-VUzMKaVcqEg",
+  authDomain:"pelusas-bce2d.firebaseapp.com",
+  // Si Firebase te muestra otra URL en Realtime Database, cambia esta línea:
+  databaseURL:"https://pelusas-bce2d-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"pelusas-bce2d",
+  storageBucket:"pelusas-bce2d.firebasestorage.app",
+  messagingSenderId:"552554803475",
+  appId:"1:552554803475:web:53283036b48fab6a76eae6"
+};
+const db=getDatabase(initializeApp(cfg));
+const S=(()=>{try{localStorage.x;return localStorage}catch{return{}}})();
+const $=s=>document.querySelector(s),A=$('#a');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const toast=t=>{$('#t').textContent=t;setTimeout(()=>$('#t').textContent='',3500)};
+const pid=S.pid||(S.pid='p'+Math.random().toString(36).slice(2,10));
+let code=S.code||'',R,unsub,busy=false,conn=false;
+const rr=c=>ref(db,'rooms/'+c);
+const raw=u=>(R.pl[u]||{}).n||'?';
+onValue(ref(db,'.info/connected'),s=>{conn=!!s.val();render()});
+
+function entrar(c){code=S.code=c;R=undefined;unsub&&unsub();unsub=onValue(rr(c),s=>{R=s.val();if(R===null)return salir(true);render()});render()}
+function salir(m){unsub&&unsub();unsub=0;code=S.code='';R=undefined;if(m===true)toast('La sala ya no existe');render()}
+const nombre=()=>{const n=($('#nm').value.trim()||'Jugador').slice(0,14);S.name=n;return n};
+
+// Reglas del juego (las ejecuta el jugador que tiene el turno)
+function fin(g){g.ord.forEach(u=>{g.bank[u]=(g.bank[u]||[]).concat(g.vis[u]||[]);g.vis[u]=[]});g.over=1}
+function pasar(g){g.t=(g.t+1)%g.ord.length;const u=g.ord[g.t];g.bank[u]=(g.bank[u]||[]).concat(g.vis[u]||[]);g.vis[u]=[]}
+function rob(g){ // roba una carta; devuelve 1 si se pierde todo
+  const c=g.deck.pop(),u=pid,m=g.vis[u]=g.vis[u]||[];let bust=0;
+  if(m.length>=2&&m.includes(c)){g.vis[u]=[];bust=1;g.log=`${raw(u)} sacó otro ${c} y lo pierde todo`}
+  else{
+    m.push(c);let s=0;
+    g.ord.forEach(p=>{const v=g.vis[p]||[];if(p!==u&&v.includes(c)){const k=v.filter(x=>x===c);g.vis[p]=v.filter(x=>x!==c);m.push(...k);s+=k.length;g.log=`${raw(u)} saca un ${c} y roba ${k.length} a ${raw(p)}`}});
+    if(!s)g.log=`${raw(u)} saca un ${c}`;
+  }
+  if(!g.deck.length)fin(g);
+  return bust;
+}
+async function jug(k){
+  const g0=R.g;if(busy||g0.over||g0.ord[g0.t]!==pid)return;busy=true;
+  const g={deck:[],vis:{},bank:{},...JSON.parse(JSON.stringify(g0))};
+  if(k==='r2'){for(let i=0;i<2&&!g.over;i++)rob(g)}
+  else if(k==='mas'){if(rob(g)&&!g.over)pasar(g)}
+  else{g.log=`${raw(pid)} se planta con ${(g.vis[pid]||[]).length} cartas`;pasar(g)}
+  try{await set(rr(code+'/g'),g)}catch(e){toast('Error de conexión')}
+  busy=false;
+}
+
+const X={
+async cr(){
+  const n=nombre(),L='ABCDEFGHJKMNPQRSTUVWXYZ';
+  for(let i=0;i<5;i++){let c='';for(let k=0;k<4;k++)c+=L[Math.random()*L.length|0];
+    if(!(await get(rr(c))).exists()){await set(rr(c),{host:pid,st:'lobby',pl:{[pid]:{n,j:Date.now()}}});return entrar(c)}}
+  toast('Inténtalo otra vez');
+},
+async un(){
+  const n=nombre(),c=$('#cd').value.trim().toUpperCase();
+  if(c.length!==4)return toast('El código tiene 4 letras');
+  const s=await get(rr(c));if(!s.exists())return toast('No existe esa sala');
+  const r=s.val(),pl=r.pl||{};
+  if(!pl[pid]){
+    if(r.st!=='lobby')return toast('La partida ya empezó');
+    if(Object.keys(pl).length>=6)return toast('Sala llena (máximo 6)');
+    await set(ref(db,`rooms/${c}/pl/${pid}`),{n,j:Date.now()});
+  }
+  entrar(c);
+},
+async emp(){
+  const ids=Object.keys(R.pl).sort((a,b)=>R.pl[a].j-R.pl[b].j);let d=[];
+  for(let n=1;n<=10;n++)for(let i=0;i<(n<6?13:9);i++)d.push(n);
+  for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+  await update(rr(code),{st:'play',g:{deck:d,ord:ids,t:0,log:'Empieza '+raw(ids[0])}});
+},
+async nue(){await update(rr(code),{st:'lobby',g:null})},
+async sal(){
+  if(R&&R.st==='lobby'){if(R.host===pid)await remove(rr(code));else await remove(ref(db,`rooms/${code}/pl/${pid}`))}
+  salir();
+}};
+A.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;try{['r2','mas','par'].includes(a)?await jug(a):await X[a]()}catch(x){toast('Error de conexión')}};
+
+function render(){
+  const dot=`<i class="dot ${conn?'on':''}"></i>`;
+  if(!code){
+    const nv=($('#nm')||{}).value??S.name??'',cv=($('#cd')||{}).value||'';
+    A.innerHTML=`<h1>Pelusas ${dot}</h1><p class=mu>Roba cartas sin repetir número, y cuidado con los ladrones.</p>
+    <div class=box><input id=nm placeholder="Tu nombre" maxlength=14 value="${esc(nv)}"><button data-a=cr>Crear sala</button></div>
+    <div class=box><input id=cd placeholder="Código de sala (4 letras)" maxlength=4 style="text-transform:uppercase" value="${esc(cv)}"><button class=g data-a=un>Unirse</button></div>`;
+    return;
+  }
+  if(!R){A.innerHTML=`<h1>Conectando ${dot}</h1><button class=g data-a=sal>Salir</button>`;return}
+  const pl=R.pl||{},ids=Object.keys(pl).sort((a,b)=>pl[a].j-pl[b].j),host=R.host===pid;
+  if(R.st==='lobby'||!R.g){
+    A.innerHTML=`<h1>Sala ${dot}</h1><div class=box><span class=mu>Díselo a tus amigos</span><div class=code>${code}</div></div>
+    <div class=box>${ids.map(u=>`<div class=row><span>${esc(pl[u].n)}${u===pid?' (tú)':''}</span><span>${u===R.host?'👑':''}</span></div>`).join('')}</div>
+    ${host?`<button data-a=emp ${ids.length<2?'disabled':''}>Empezar (${ids.length}/6 jugadores)</button>`:'<p class=mu>Esperando a que el anfitrión empiece…</p>'}
+    <button class=g data-a=sal>Salir</button>`;
+    return;
+  }
+  const g=R.g,ord=g.ord,V=u=>(g.vis||{})[u]||[],B=u=>(g.bank||{})[u]||[],dk=g.deck||[];
+  const chips=v=>v.slice().sort((a,b)=>a-b).map(n=>`<b class=c style="--h:${n*34}">${n}</b>`).join('');
+  let h=`<div class=row><span class=mu>Sala ${code} ${dot}</span><span class=mu>Quedan ${dk.length} cartas</span></div>`;
+  h+=ord.map((u,i)=>`<div class="p ${i===g.t&&!g.over?'t':''}"><div class=row><b>${esc((pl[u]||{}).n)}${u===pid?' (tú)':''}</b><span class=mu>Guardadas: ${B(u).length}</span></div><div class=ch>${chips(V(u))}</div></div>`).join('');
+  h+=`<p class=mu>${esc(g.log||'')}</p>`;
+  if(g.over){
+    const rk=ord.slice().sort((a,b)=>B(b).length-B(a).length||Math.max(0,...B(b))-Math.max(0,...B(a)));
+    h+=`<div class=box><h2>Fin de la partida</h2>${rk.map((u,i)=>`<div class=row><span>${i?i+1+'.':'🏆'} ${esc(pl[u].n)}</span><b>${B(u).length} puntos</b></div>`).join('')}</div>${host?'<button data-a=nue>Nueva partida</button>':''}<button class=g data-a=sal>Salir</button>`;
+  }else{
+    const me=ord[g.t]===pid,v=V(pid);
+    h+=`<button class=g data-a=sal>Salir</button><div class=bar><div>`+(me
+      ?(v.length<2?`<button data-a=r2>Robar 2 cartas</button>`
+        :`<span class=mu>Riesgo de perderlo todo: ${Math.round(100*dk.filter(x=>v.includes(x)).length/dk.length)} %</span><button data-a=mas>Otra carta</button><button class=g data-a=par>Plantarme con ${v.length}</button>`)
+      :`<span class=mu>Turno de ${esc((pl[ord[g.t]]||{}).n)}…</span>`)+`</div></div>`;
+  }
+  A.innerHTML=h;
+}
+code?entrar(code):render();
+</script>
+</body>
+</html>
