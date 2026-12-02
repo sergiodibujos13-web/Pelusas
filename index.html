@@ -31,6 +31,7 @@ button:disabled{opacity:.4}
 .k.mini{--s:6px}
 @keyframes pop{from{transform:translateY(-70px) scale(.6) rotate(-14deg);opacity:0}}
 .k.new{animation:pop .4s cubic-bezier(.2,.8,.3,1.2)}
+[data-a]{cursor:pointer}
 .col{display:flex;flex-direction:column}.col .k+.k{margin-top:-3.1em}
 .rv{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
 .seat{display:grid;gap:8px;justify-items:center;padding:8px;border-radius:18px}
@@ -99,11 +100,8 @@ async function jug(k,u=pid){
   if(p&&k==='rb'){
     let t=0;g.ord.forEach(q=>{if(q!==u){const v=g.vis[q]||[];t+=v.filter(x=>x===p.c).length;g.vis[q]=v.filter(x=>x!==p.c)}});
     g.vis[u]=(g.vis[u]||[]).concat(Array(t).fill(p.c));g.log=`${raw(u)} roba ${t} carta${t>1?'s':''} con el ${p.c}`;delete g.pend;
-  }else if(p&&k==='no'){g.log=`${raw(u)} no roba`;delete g.pend}
-  else if(!p){
-    if(k==='mas'){if(rob(g,u)&&!g.over)pasar(g)}
-    else if(k==='par'&&(g.vis[u]||[]).length){g.log=`${raw(u)} se planta con ${g.vis[u].length} cartas`;pasar(g)}
-  }
+  }else if(k==='mas'){delete g.pend;if(rob(g,u)&&!g.over)pasar(g)}
+  else if(k==='par'&&(g.vis[u]||[]).length){delete g.pend;g.log=`${raw(u)} se planta con ${g.vis[u].length} cartas`;pasar(g)}
   let ok=true;try{await set(rr(code+'/g'),g)}catch(e){ok=false;toast('Error de conexión')}
   busy=false;return ok;
 }
@@ -170,7 +168,7 @@ async sal(){
   if(R&&R.st==='lobby'){if(R.host===pid)await remove(rr(code));else await remove(ref(db,`rooms/${code}/pl/${pid}`))}
   salir();
 }};
-A.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(x){}try{['mas','par','rb','no'].includes(a)?await jug(a):await X[a](e.target.dataset.u)}catch(x){toast('Error de conexión')}};
+A.onclick=async e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(x){}try{['mas','par','rb'].includes(a)?await jug(a):await X[a](el.dataset.u)}catch(x){toast('Error de conexión')}};
 
 function render(){
   const dot=`<i class="dot ${conn?'on':''}"></i>`;
@@ -184,7 +182,7 @@ function render(){
   if(!R){A.innerHTML=`<h1>Conectando ${dot}</h1><button class=g data-a=sal>Salir</button>`;return}
   const pl=R.pl||{},ids=Object.keys(pl).sort((a,b)=>pl[a].j-pl[b].j),host=R.host===pid;
   if(R.st==='lobby'||!R.g){
-    A.innerHTML=`<h1>Sala ${dot}</h1><div class=box><span class=mu>Díselo a tus amigos</span><div class=code>${code}</div></div>
+    A.innerHTML=`<h1>Sala ${dot}</h1><p class=mu>Truco: si sacas un número que otro jugador tiene en la mesa, toca sus cartas para robárselas antes de seguir. Si no te das cuenta a tiempo, lo pierdes.</p><div class=box><span class=mu>Díselo a tus amigos</span><div class=code>${code}</div></div>
     <div class=box>${ids.map(u=>`<div class=row><span>${pl[u].bot?'🤖 ':''}${esc(pl[u].n)}${u===pid?' (tú)':''}</span><span>${u===R.host?'👑':host&&pl[u].bot?`<b data-a=kb data-u=${u} style="cursor:pointer">✕</b>`:''}</span></div>`).join('')}</div>
     ${host?`<button class=g data-a=bot ${ids.length>=6?'disabled':''}>Añadir bot 🤖</button>`:''}
     ${host?`<button data-a=emp ${ids.length<2?'disabled':''}>Empezar (${ids.length}/6 jugadores)</button>`:'<p class=mu>Esperando a que el anfitrión empiece…</p>'}
@@ -193,9 +191,9 @@ function render(){
   }
   const g=R.g,ord=g.ord,V=u=>(g.vis||{})[u]||[],B=u=>(g.bank||{})[u]||[],dk=g.deck||[],sum=a=>a.reduce((x,y)=>x+y,0),cur=new Set();
   const C=['','#d9362f','#9a6a3a','#ee8a2b','#8a4fb5','#6dae3a','#e9bb2a','#3f86c9','#4a4a5c','#1f9d8a','#ec6f9b'];
-  const k=(n,id)=>{cur.add(id);return `<div class="k${prevKeys&&!prevKeys.has(id)?' new':''}" style="--c:${C[n]}"><b>${n}</b><i></i></div>`};
-  const cols=(v,u)=>[...new Set(v)].sort((a,b)=>a-b).map(n=>`<div class=col>${v.filter(x=>x===n).map((_,i)=>k(n,u+n+'_'+i)).join('')}</div>`).join('');
-  const seat=u=>{const me=u===pid;return `<div class="seat ${me?'me':'sm'} ${ord[g.t]===u&&!g.over?'t':''}"><div class=pl><span>${(pl[u]||{}).bot?'🤖 ':''}${esc((pl[u]||{}).n)}${me?' (tú)':''}</span><span class="k d mini"></span><span class=sc>${me?sum(B(u))+' pts':'×'+B(u).length}</span></div><div class=tb>${cols(V(u),u)||'<span class=mu>Sin cartas</span>'}</div></div>`};
+  const k=(n,id,t)=>{cur.add(id);return `<div${t?' data-a=rb':''} class="k${prevKeys&&!prevKeys.has(id)?' new':''}" style="--c:${C[n]}"><b>${n}</b><i></i></div>`};
+  const cols=(v,u,tp)=>[...new Set(v)].sort((a,b)=>a-b).map(n=>`<div class=col>${v.filter(x=>x===n).map((_,i)=>k(n,u+n+'_'+i,tp&&n===tp)).join('')}</div>`).join('');
+  const seat=u=>{const me=u===pid,tp=ord[g.t]===pid&&g.pend&&!me?g.pend.c:0;return `<div class="seat ${me?'me':'sm'} ${ord[g.t]===u&&!g.over?'t':''}"><div class=pl><span>${(pl[u]||{}).bot?'🤖 ':''}${esc((pl[u]||{}).n)}${me?' (tú)':''}</span><span class="k d mini"></span><span class=sc>${me?sum(B(u))+' pts':'×'+B(u).length}</span></div><div class=tb>${cols(V(u),u,tp)||'<span class=mu>Sin cartas</span>'}</div></div>`};
   const i=ord.indexOf(pid),oth=[...ord.slice(i+1),...ord.slice(0,i)];
   const dust=Array.from({length:Math.min(16,Math.ceil(dk.length/7))},(_,j)=>`<div class="k d" style="left:${8+(j*37)%70}%;top:${(j*53)%58}%;transform:rotate(${(j*67)%360}deg)"></div>`).join('');
   let h=`<div class=row><span class=mu>Sala ${code} ${dot}</span><span data-a=mu style="font-size:1.5rem;cursor:pointer">${S.mute?'🔇':'🔊'}</span></div><div class=rv>${oth.map(seat).join('')}</div><div class=dust>${dust}<em>${dk.length}</em></div><p class=log>${esc(g.log||'')}</p>${seat(pid)}`;
@@ -206,7 +204,6 @@ function render(){
   }else{
     const me=ord[g.t]===pid,v=V(pid),p=g.pend;let bar;
     if(!me)bar=`<span class=mu>Turno de ${esc((pl[ord[g.t]]||{}).n)}…</span>`+(host?'<button class=g data-a=sk>Saltar su turno</button>':'');
-    else if(p)bar=`<span class=mu>Sacaste un ${p.c}. En las mesas de los demás hay ${p.n} cartas con el ${p.c}.</span><button data-a=rb>Robar ${p.n}</button><button class=g data-a=no>No robar</button>`;
     else bar=(v.length>=3?`<span class=mu>Riesgo de perderlo todo: ${Math.round(100*dk.filter(x=>v.includes(x)).length/dk.length)} %</span>`:'')+`<button data-a=mas>${v.length?'Sacar otra carta':'Sacar una carta'}</button>`+(v.length?`<button class=g data-a=par>Plantarme con ${v.length}</button>`:'');
     h+=`<button class=g data-a=sal>Salir</button><div class=bar><div>${bar}</div></div>`;
   }
