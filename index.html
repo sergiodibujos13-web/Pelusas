@@ -203,7 +203,7 @@ function render(){
     h+=`<div class=box><h2>Fin de la partida</h2>${rk.map((u,j)=>`<div class=row><span>${j?j+1+'.':'🏆'} ${esc(pl[u].n)}</span><b>${sum(B(u))} puntos</b></div>`).join('')}</div>${host?'<button data-a=nue>Nueva partida</button>':''}<button class=g data-a=sal>Salir</button>`;
   }else{
     const me=ord[g.t]===pid,v=V(pid),p=g.pend;let bar;
-    if(!me)bar=`<span class=mu>Turno de ${esc((pl[ord[g.t]]||{}).n)}…</span>`+(host?'<button class=g data-a=sk>Saltar su turno</button>':'');
+    if(!me)bar=`<span class=mu>Turno de ${esc((pl[ord[g.t]]||{}).n)}…</span>`;
     else bar=(v.length>=3?`<span class=mu>Riesgo de perderlo todo: ${Math.round(100*dk.filter(x=>v.includes(x)).length/dk.length)} %</span>`:'')+`<button data-a=mas>${v.length?'Sacar otra carta':'Sacar una carta'}</button>`+(v.length?`<button class=g data-a=par>Plantarme con ${v.length}</button>`:'');
     h+=`<button class=g data-a=sal>Salir</button><div class=bar><div>${bar}</div></div>`;
   }
